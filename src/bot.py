@@ -18,7 +18,7 @@ bot = telebot.TeleBot(TOKEN, parse_mode='HTML')
 # Команда /start
 @bot.message_handler(commands=['start'])
 def start(message):
-    bot.reply_to(message, "Привет! Я бот для мемов. Нажми /meme, чтобы получить мем!\n\nДоступные команды: \n/meme - получить мем\n/clear - очистить историю мемов")
+    bot.reply_to(message, "Привет! Я бот для мемов. Нажми /meme, чтобы получить мем!\n\nДоступные команды: \n/meme - получить мем\n/clear - очистить историю мемов\n/stats - посмотреть статистику\n/help - помощь")
 
 # Глобальный кэш для отслеживания уже отправленных мемов
 sent_memes_cache = {}
@@ -65,6 +65,11 @@ def send_meme(message):
             if len(sent_memes_cache[user_id]) > MAX_CACHE_SIZE:
                 sent_memes_cache[user_id] = sent_memes_cache[user_id][-MAX_CACHE_SIZE:]
                 
+            # Обновляем статистику
+            bot_stats['total_memes_sent'] += 1
+            command_name = 'meme'
+            bot_stats['commands_used'][command_name] = bot_stats['commands_used'].get(command_name, 0) + 1
+            
         except Exception as e:
             logger.error(f"Ошибка при отправке мема: {e}")
             bot.reply_to(message, "\u274C Не удалось отправить мем. Попробуйте позже.")
@@ -195,9 +200,71 @@ def clear_cache(message):
         del sent_memes_cache[user_id]
         bot.reply_to(message, f"\U0001F4D1 История мемов очищена! Удалено {count} мемов из истории.")
         logger.info(f"Очищена история мемов для пользователя {user_id}, удалено {count} мемов")
+        
+        # Обновляем статистику
+        command_name = 'clear'
+        bot_stats['commands_used'][command_name] = bot_stats['commands_used'].get(command_name, 0) + 1
+        
     else:
         bot.reply_to(message, "\U0001F4D1 История мемов и так пуста!")
         logger.info(f"История мемов для пользователя {user_id} уже была пуста")
+        
+        # Обновляем статистику
+        command_name = 'clear'
+        bot_stats['commands_used'][command_name] = bot_stats['commands_used'].get(command_name, 0) + 1
+
+# Глобальные статистики
+bot_stats = {
+    'total_memes_sent': 0,
+    'total_users': set(),
+    'commands_used': {}
+}
+
+# Команда /stats
+@bot.message_handler(commands=['stats'])
+def show_stats(message):
+    """Показывает статистику использования бота."""
+    user_id = message.from_user.id
+    logger.info(f"Получена команда /stats от пользователя {user_id}")
+    
+    # Обновляем статистику пользователей
+    bot_stats['total_users'].add(user_id)
+    
+    # Считаем статистику по командам
+    total_commands = sum(bot_stats['commands_used'].values())
+    
+    stats_message = f"\U0001F4CA Статистика бота:\n\n"
+    stats_message += f"Всего отправлено мемов: {bot_stats['total_memes_sent']}\n"
+    stats_message += f"Уникальных пользователей: {len(bot_stats['total_users'])}\n"
+    stats_message += f"Всего команд обработано: {total_commands}\n\n"
+    
+    if total_commands > 0:
+        stats_message += "Статистика по командам:\n"
+        for command, count in bot_stats['commands_used'].items():
+            percentage = (count / total_commands) * 100
+            stats_message += f"/{command}: {count} ({percentage:.1f}%)\n"
+    
+    bot.reply_to(message, stats_message)
+    logger.info(f"Отправлена статистика пользователю {user_id}")
+
+# Команда /help
+@bot.message_handler(commands=['help'])
+def help_command(message):
+    """Показывает помощь по использованию бота."""
+    user_id = message.from_user.id
+    logger.info(f"Получена команда /help от пользователя {user_id}")
+    
+    help_text = "\U00002753 Помощь по боту:\n\n"
+    help_text += "/start - начать работу с ботом\n"
+    help_text += "/meme - получить случайный мем\n"
+    help_text += "/clear - очистить историю просмотренных мемов\n"
+    help_text += "/stats - посмотреть статистику использования бота\n"
+    help_text += "/help - показать это сообщение\n\n"
+    help_text += "Бот получает мемы с сайта Pikabu.ru и старается не повторять уже показанные мемы.\n"
+    help_text += "История мемов хранится отдельно для каждого пользователя."    
+    
+    bot.reply_to(message, help_text)
+    logger.info(f"Отправлена помощь пользователю {user_id}")
 
 # Запуск бота
 if __name__ == '__main__':
