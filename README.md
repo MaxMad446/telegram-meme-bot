@@ -54,6 +54,7 @@
 │   └── requirements.txt # Зависимости
 └── .env                # Переменные окружения (не в репозитории)
 ```
+<img width="1183" height="1232" alt="{27D5E75D-90BB-4E0F-A2BF-6374DC8D258D}" src="https://github.com/user-attachments/assets/c78901e5-cc38-43bf-a3dc-9645616f5a7c" />
 
 ## Особенности
 
